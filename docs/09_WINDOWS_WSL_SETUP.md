@@ -88,8 +88,8 @@ Ahora vamos a preparar el código de este repositorio para que hable con el simu
 1.  **Clona este repo (si no lo has hecho):**
     ```bash
     cd ~
-    git clone https://github.com/tu-usuario/vsss_robotics.git
-    cd vsss_robotics/strategy
+    git clone https://github.com/tu-usuario/vsss-soccer-lab.git
+    cd vsss-soccer-lab
     ```
 2.  **Crea el entorno virtual (VENV):**
     *Esto es para que las librerías de este proyecto no se mezclen con otras.*
@@ -141,7 +141,7 @@ cd ~/FIRASim/build
 ### Terminal 2: El Runner (Tu lógica)
 Aquí ejecutaremos la estrategia para el equipo amarillo:
 ```bash
-cd ~/vsss_robotics/strategy
+cd ~/vsss-soccer-lab
 source venv/bin/activate
 python core/runner.py yellow pro
 ```
@@ -149,7 +149,7 @@ python core/runner.py yellow pro
 ### Terminal 3: El Rival (Para que no sea aburrido)
 Aquí ejecutaremos otra estrategia para el equipo azul:
 ```bash
-cd ~/vsss_robotics/strategy
+cd ~/vsss-soccer-lab
 source venv/bin/activate
 python core/runner.py blue press
 ```

@@ -39,7 +39,7 @@ make -j$(nproc)
 Clona este repositorio y entra en él:
 
 ```bash
-cd ~/vsss_robotics/strategy
+cd ~/vsss-soccer-lab
 ```
 
 ## 4. Entorno Virtual de Python

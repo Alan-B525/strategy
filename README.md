@@ -1,6 +1,6 @@
-# VSSS Strategy (Educativo + Agentes)
+# VSSS Soccer Lab (Educativo + Agentes)
 
-Repositorio orientado a aprendizaje y experimentacion de estrategias VSSS sobre FiraSim.
+Repositorio orientado a la formación técnica, experimentación y competencia en fútbol robótico VSSS.
 
 Incluye estrategias funcionales para clases, dos estrategias demo competitivas para sparring en FiraSim y una estrategia por capas para evolucion avanzada.
 
