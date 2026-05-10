@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador PID: Control Diferencial VSSS</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: #333;
+        }
+        h1 { color: #1a73e8; margin-bottom: 10px; }
+        .main-layout {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        canvas {
+            border: 2px solid #ddd;
+            background-color: #e8f5e9;
+            border-radius: 8px;
+            cursor: crosshair;
+        }
+        .graph-container {
+            background: #222;
+            border-radius: 8px;
+            padding: 10px;
+            position: relative;
+        }
+        .controls { min-width: 300px; }
+        .control-group { display: flex; flex-direction: column; margin-bottom: 10px; }
+        label { font-weight: bold; margin-bottom: 5px; display: flex; justify-content: space-between; }
+        .value-display { font-family: monospace; color: #1a73e8; }
+        select { padding: 8px; border-radius: 4px; border: 1px solid #ccc; font-size: 1em; }
+        
+        .code-panel {
+            grid-column: 1 / -1;
+            width: 100%;
+            background: #2d2d2d;
+            color: #ccc;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9em;
+            overflow-x: auto;
+        }
+        .keyword { color: #cc99cd; }
+        .function { color: #61afef; }
+        .comment { color: #7ca668; font-style: italic; }
+        .variable { color: #e06c75; }
+
+        .legend { display: flex; gap: 15px; font-size: 0.8em; margin-top: 5px; color: white; }
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .box { width: 12px; height: 12px; border-radius: 2px; }
+
+        .tabs { display: flex; gap: 10px; margin-bottom: 10px; }
+        .tab { 
+            padding: 5px 15px; background: #ddd; border-radius: 4px; cursor: pointer; font-size: 0.9em; 
+        }
+        .tab.active { background: #1a73e8; color: white; }
+    </style>
+</head>
+<body>
+    <h1>Laboratorio Interactivo: Control PID</h1>
+    
+    <div class="main-layout">
+        <!-- Panel de Simulación -->
+        <div class="panel">
+            <label>Campo de Pruebas (Arrastra el mouse para mover el objetivo)</label>
+            <canvas id="simCanvas" width="600" height="400"></canvas>
+            
+            <div class="graph-container">
+                <canvas id="graphCanvas" width="600" height="150"></canvas>
+                <div class="legend">
+                    <div class="legend-item"><div class="box" style="background: #00ff00;"></div> Error (rad)</div>
+                    <div class="legend-item"><div class="box" style="background: #ff00ff;"></div> Salida PID</div>
+                    <div class="legend-item"><div class="box" style="background: rgba(0, 255, 0, 0.2);"></div> Integral</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel de Controles -->
+        <div class="panel controls">
+            <div class="control-group">
+                <label>Modo de Control:</label>
+                <select id="controlMode">
+                    <option value="P">Proporcional (P)</option>
+                    <option value="PD">Proporcional-Derivativo (PD)</option>
+                    <option value="PI">Proporcional-Integral (PI)</option>
+                    <option value="PID" selected>PID Completo</option>
+                </select>
+            </div>
+
+            <hr>
+
+            <div class="control-group">
+                <label>Velocidad Base (Vbase): <span id="vBaseVal" class="value-display">60</span></label>
+                <input type="range" id="vBaseSlider" min="0" max="150" value="60">
+            </div>
+
+            <div class="control-group">
+                <label>Kp (Ganancia Proporcional): <span id="kpVal" class="value-display">25.0</span></label>
+                <input type="range" id="kpSlider" min="0" max="100" step="0.5" value="25">
+            </div>
+
+            <div id="kiGroup" class="control-group">
+                <label>Ki (Ganancia Integral): <span id="kiVal" class="value-display">0.5</span></label>
+                <input type="range" id="kiSlider" min="0" max="10" step="0.05" value="0.5">
+            </div>
+
+            <div id="kdGroup" class="control-group">
+                <label>Kd (Ganancia Derivativa): <span id="kdVal" class="value-display">15.0</span></label>
+                <input type="range" id="kdSlider" min="0" max="50" step="0.5" value="15">
+            </div>
+
+            <button id="resetSim" style="padding: 10px; cursor: pointer; background: #f44336; color: white; border: none; border-radius: 4px;">Reiniciar Robot y Gráficas</button>
+            
+            <div style="font-size: 0.85em; color: #666; margin-top: 10px;">
+                <b>Telemetría:</b><br>
+                VL: <span id="vLeftDisp">0.0</span> | VR: <span id="vRightDisp">0.0</span><br>
+                Error: <span id="errorDisp">0.0</span> rad
+            </div>
+        </div>
+
+        <!-- Panel de Código -->
+        <div class="code-panel">
+            <div class="tabs">
+                <div class="tab active" onclick="setLang('python')">Python (Skills)</div>
+                <div class="tab" onclick="setLang('cpp')">C++ (Firmware)</div>
+            </div>
+            <pre id="codeSnippet"></pre>
+        </div>
+    </div>
+
+    <script>
+        const simCanvas = document.getElementById('simCanvas');
+        const ctx = simCanvas.getContext('2d');
+        const graphCanvas = document.getElementById('graphCanvas');
+        const gCtx = graphCanvas.getContext('2d');
+
+        // Controles UI
+        const sliders = {
+            vBase: document.getElementById('vBaseSlider'),
+            kp: document.getElementById('kpSlider'),
+            ki: document.getElementById('kiSlider'),
+            kd: document.getElementById('kdSlider')
+        };
+        const displays = {
+            vBase: document.getElementById('vBaseVal'),
+            kp: document.getElementById('kpVal'),
+            ki: document.getElementById('kiVal'),
+            kd: document.getElementById('kdVal')
+        };
+        const modeSelect = document.getElementById('controlMode');
+        const codeSnippet = document.getElementById('codeSnippet');
+
+        // Estado del Robot
+        let robot = {
+            x: 100, y: 100, angle: 0, 
+            size: 30, length: 30,
+            trail: []
+        };
+        let target = { x: 400, y: 300 };
+
+        // Estado del Controlador PID
+        let pid = {
+            integral: 0,
+            lastError: 0,
+            history: [], // Para gráficas
+            maxHistory: 200
+        };
+
+        let currentLang = 'python';
+
+        // Inicialización
+        function init() {
+            robot.x = 100; robot.y = 100; robot.angle = 0;
+            robot.trail = [];
+            pid.integral = 0;
+            pid.lastError = 0;
+            pid.history = [];
+            updateCode();
+        }
+
+        document.getElementById('resetSim').onclick = init;
+
+        // Capturar ratón
+        simCanvas.onmousemove = (e) => {
+            const rect = simCanvas.getBoundingClientRect();
+            target.x = e.clientX - rect.left;
+            target.y = e.clientY - rect.top;
+        };
+
+        function wrapAngle(a) {
+            while (a > Math.PI) a -= 2 * Math.PI;
+            while (a < -Math.PI) a += 2 * Math.PI;
+            return a;
+        }
+
+        function update() {
+            // Actualizar labels
+            for (let key in sliders) {
+                displays[key].innerText = parseFloat(sliders[key].value).toFixed(1);
+            }
+
+            const mode = modeSelect.value;
+            const kp = parseFloat(sliders.kp.value);
+            const ki = (mode.includes('I')) ? parseFloat(sliders.ki.value) : 0;
+            const kd = (mode.includes('D')) ? parseFloat(sliders.kd.value) : 0;
+            const vBase = parseFloat(sliders.vBase.value);
+
+            // Visibilidad de controles según modo
+            document.getElementById('kiGroup').style.opacity = mode.includes('I') ? '1' : '0.3';
+            document.getElementById('kdGroup').style.opacity = mode.includes('D') ? '1' : '0.3';
+
+            // Lógica de Control
+            const dx = target.x - robot.x;
+            const dy = target.y - robot.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            const angleToTarget = Math.atan2(dy, dx);
+            const error = wrapAngle(angleToTarget - robot.angle);
+
+            let output = 0;
+            if (dist > 15) {
+                // Término P
+                const P = kp * error;
+
+                // Término I (con Anti-Windup simple)
+                pid.integral += error * 0.1; 
+                pid.integral = Math.max(-2, Math.min(2, pid.integral)); // Saturación
+                const I = ki * pid.integral;
+
+                // Término D
+                const derivative = (error - pid.lastError) / 0.1;
+                const D = kd * derivative;
+
+                output = P + I + D;
+                pid.lastError = error;
+
+                // Aplicar a ruedas
+                const vL = vBase - output;
+                const vR = vBase + output;
+
+                // Simulación física
+                const v = (vL + vR) / 2;
+                const w = (vR - vL) / robot.size;
+                const dt = 0.1;
+
+                robot.angle += w * dt;
+                robot.x += Math.cos(robot.angle) * v * dt;
+                robot.y += Math.sin(robot.angle) * v * dt;
+
+                // Trail
+                if (Math.random() > 0.5) {
+                    robot.trail.push({x: robot.x, y: robot.y});
+                    if (robot.trail.length > 50) robot.trail.shift();
+                }
+
+                document.getElementById('vLeftDisp').innerText = vL.toFixed(1);
+                document.getElementById('vRightDisp').innerText = vR.toFixed(1);
+            } else {
+                pid.integral = 0;
+            }
+            
+            document.getElementById('errorDisp').innerText = error.toFixed(2);
+
+            // Historial para gráficas
+            pid.history.push({error: error, output: output, integral: pid.integral * ki * 10});
+            if (pid.history.length > pid.maxHistory) pid.history.shift();
+
+            draw();
+            drawGraphs();
+            requestAnimationFrame(update);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, simCanvas.width, simCanvas.height);
+
+            // Dibujar cuadrícula
+            ctx.strokeStyle = '#ddd';
+            ctx.lineWidth = 1;
+            for(let i=0; i<simCanvas.width; i+=50) {
+                ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i, simCanvas.height); ctx.stroke();
+            }
+            for(let i=0; i<simCanvas.height; i+=50) {
+                ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(simCanvas.width, i); ctx.stroke();
+            }
+
+            // Dibujar Trail
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(26, 115, 232, 0.3)';
+            ctx.setLineDash([5, 5]);
+            robot.trail.forEach((p, i) => {
+                if (i === 0) ctx.moveTo(p.x, p.y);
+                else ctx.lineTo(p.x, p.y);
+            });
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Objetivo
+            ctx.fillStyle = '#ff4444';
+            ctx.beginPath(); ctx.arc(target.x, target.y, 6, 0, Math.PI*2); ctx.fill();
+
+            // Robot
+            ctx.save();
+            ctx.translate(robot.x, robot.y);
+            ctx.rotate(robot.angle);
+            ctx.fillStyle = '#1a73e8';
+            ctx.fillRect(-robot.length/2, -robot.size/2, robot.length, robot.size);
+            ctx.strokeStyle = '#fff';
+            ctx.strokeRect(-robot.length/2, -robot.size/2, robot.length, robot.size);
+            
+            // Flecha
+            ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(20, 0); ctx.strokeStyle = 'yellow'; ctx.stroke();
+            ctx.restore();
+
+            // Vector de Error (Visualización)
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+            ctx.moveTo(robot.x, robot.y);
+            ctx.lineTo(target.x, target.y);
+            ctx.stroke();
+        }
+
+        function drawGraphs() {
+            gCtx.fillStyle = '#222';
+            gCtx.fillRect(0, 0, graphCanvas.width, graphCanvas.height);
+
+            const centerY = graphCanvas.height / 2;
+            const scale = 20;
+
+            // Eje central
+            gCtx.strokeStyle = '#444';
+            gCtx.beginPath(); gCtx.moveTo(0, centerY); gCtx.lineTo(graphCanvas.width, centerY); gCtx.stroke();
+
+            if (pid.history.length < 2) return;
+
+            // Dibujar área integral (relleno)
+            gCtx.fillStyle = 'rgba(0, 255, 0, 0.1)';
+            gCtx.beginPath();
+            gCtx.moveTo(0, centerY);
+            pid.history.forEach((h, i) => {
+                let x = (i / pid.maxHistory) * graphCanvas.width;
+                gCtx.lineTo(x, centerY - h.integral);
+            });
+            gCtx.lineTo((pid.history.length-1)/pid.maxHistory * graphCanvas.width, centerY);
+            gCtx.fill();
+
+            // Dibujar Error (Verde)
+            gCtx.strokeStyle = '#00ff00';
+            gCtx.lineWidth = 2;
+            gCtx.beginPath();
+            pid.history.forEach((h, i) => {
+                let x = (i / pid.maxHistory) * graphCanvas.width;
+                let y = centerY - h.error * scale * 2;
+                if (i === 0) gCtx.moveTo(x, y); else gCtx.lineTo(x, y);
+            });
+            gCtx.stroke();
+
+            // Dibujar Salida PID (Magenta)
+            gCtx.strokeStyle = '#ff00ff';
+            gCtx.beginPath();
+            pid.history.forEach((h, i) => {
+                let x = (i / pid.maxHistory) * graphCanvas.width;
+                let y = centerY - h.output * 0.5;
+                if (i === 0) gCtx.moveTo(x, y); else gCtx.lineTo(x, y);
+            });
+            gCtx.stroke();
+        }
+
+        function setLang(l) {
+            currentLang = l;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            updateCode();
+        }
+
+        function updateCode() {
+            const mode = modeSelect.value;
+            let code = "";
+            if (currentLang === 'python') {
+                code = `<span class="comment"># Implementación en Python (Capa Skills)</span>\n`;
+                code += `<span class="variable">error</span> = normalize_angle(target_angle - robot_angle)\n`;
+                code += `<span class="variable">self.integral</span> += <span class="variable">error</span> * dt\n`;
+                code += `<span class="variable">derivative</span> = (<span class="variable">error</span> - <span class="variable">self.last_error</span>) / dt\n\n`;
+                
+                let formula = `output = kp * error`;
+                if(mode.includes('I')) formula += ` + ki * self.integral`;
+                if(mode.includes('D')) formula += ` + kd * derivative`;
+                
+                code += `<span class="variable">${formula}</span>\n\n`;
+                code += `<span class="variable">vL</span> = vBase - <span class="variable">output</span>\n`;
+                code += `<span class="variable">vR</span> = vBase + <span class="variable">output</span>`;
+            } else {
+                code = `<span class="comment">// Implementación en C++ (Control embebido)</span>\n`;
+                code += `<span class="keyword">float</span> error = target_theta - current_theta;\n`;
+                code += `integral += error;\n`;
+                code += `<span class="keyword">float</span> output = (Kp * error) + (Ki * integral) + (Kd * (error - lastError));\n`;
+                code += `motors.setSpeeds(vBase - output, vBase + output);\n`;
+                code += `lastError = error;`;
+            }
+            codeSnippet.innerHTML = code;
+        }
+
+        modeSelect.onchange = updateCode;
+
+        init();
+        update();
+    </script>
+</body>
+</html>

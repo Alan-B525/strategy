@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+venv/
+ENV/
+
+# Node.js (Dashboard)
+node_modules/
+tools/vsss-commander/dashboard/dist/
+tools/vsss-commander/dashboard/node_modules/
+.npm
+*.log
+
+# Simulation & Metrics
+session_metrics.json
+metrics_*.jsonl
+*.log
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# VSSS Specific
+core/protobuf/*_pb2.py
+!core/protobuf/__init__.py
